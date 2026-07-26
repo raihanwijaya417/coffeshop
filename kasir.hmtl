@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aroma Kita Coffee - Dashboard Kasir & Pendataan Spreadsheet</title>
+    <style>
+        :root {
+            --primary: #6f4e37;
+            --secondary: #d7ccc8;
+            --accent: #c7a17a;
+            --dark: #2c221e;
+            --light: #fdfbf7;
+            --success: #2e7d32;
+            --excel: #107c41;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--light); color: var(--dark); padding-bottom: 50px; }
+
+        header { background: var(--dark); color: white; padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+        .logo { font-size: 22px; font-weight: bold; color: var(--accent); }
+
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+
+        .kasir-container { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+        
+        .btn-excel { background: var(--excel); color: white; border: none; padding: 10px 20px; font-weight: bold; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .btn-excel:hover { background: #0b5c31; }
+
+        .order-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .order-table th, .order-table td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; font-size: 14px; }
+        .order-table th { background: var(--secondary); color: var(--dark); }
+        
+        .badge-status { background: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .badge-done { background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .badge-pay { background: #e2f0d9; color: #274e13; padding: 3px 6px; border-radius: 3px; font-size: 11px; font-weight: bold; }
+        
+        .btn-action { background: var(--success); color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">💻 AROMA KITA COFFEE (Dashboard Kasir Terpisah)</div>
+    </header>
+
+    <div class="container">
+        <div class="kasir-container">
+            <div class="dashboard-header">
+                <div>
+                    <h2 style="color: var(--primary);">Monitoring Pesanan Masuk & Pembayaran</h2>
+                    <p style="font-size: 13px; color: #666; margin-top: 5px;">Data diperbarui otomatis dari halaman pelanggan.</p>
+                </div>
+                <!-- Tombol Pendataan Harian ke Spreadsheet -->
+                <button class="btn-excel" onclick="exportToSpreadsheet()">
+                    📊 Ekspor Pendataan Harian ke Spreadsheet (CSV)
+                </button>
+            </div>
+
+            <table class="order-table">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>ID Order</th>
+                        <th>Meja</th>
+                        <th>Detail Pesanan</th>
+                        <th>Total Bayar</th>
+                        <th>Metode Pembayaran</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="kasir-order-body">
+                    <!-- Data Masuk -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function loadKasirData() {
+            const orders = JSON.parse(localStorage.getItem('coffee_orders_terpisah')) || [];
+            const tbody = document.getElementById('kasir-order-body');
+            tbody.innerHTML = '';
+
+            if (orders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #888; padding: 20px;">Belum ada pesanan masuk dari pelanggan.</td></tr>`;
+                return;
+            }
+
+            orders.forEach((o, index) => {
+                let itemsList = o.items.map(i => `${i.name} (${i.qty}x)`).join(', ');
+                let statusBadge = o.status === 'Selesai' 
+                    ? `<span class="badge-done">Selesai</span>` 
+                    : `<span class="badge-status">${o.status}</span>`;
+
+                let actionBtn = o.status !== 'Selesai' 
+                    ? `<button class="btn-action" onclick="selesaikanPesanan(${index})">Konfirmasi Lunas</button>` 
+                    : `<span>Selesai</span>`;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><small>${o.tanggal}</small></td>
+                        <td><strong>${o.id}</strong></td>
+                        <td>${o.meja}</td>
+                        <td>${itemsList}</td>
+                        <td>Rp ${o.total.toLocaleString('id-ID')}</td>
+                        <td><span class="badge-pay">${o.payment}</span></td>
+                        <td>${statusBadge}</td>
+                        <td>${actionBtn}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function selesaikanPesanan(index) {
+            let orders = JSON.parse(localStorage.getItem('coffee_orders_terpisah')) || [];
+            orders[index].status = 'Selesai';
+            localStorage.setItem('coffee_orders_terpisah', JSON.stringify(orders));
+            loadKasirData();
+        }
+
+        // Fitur Pendataan Harian ke Spreadsheet (Format .CSV yang bisa dibuka langsung di Microsoft Excel / Google Sheets)
+        function exportToSpreadsheet() {
+            let orders = JSON.parse(localStorage.getItem('coffee_orders_terpisah')) || [];
+            if (orders.length === 0) {
+                alert('Belum ada data transaksi untuk diekspor!');
+                return;
+            }
+
+            let csvContent = "\uFEFFWaktu,ID Order,Meja,Detail Pesanan,Total Pendapatan (Rp),Metode Pembayaran,Status\n";
+
+            orders.forEach(o => {
+                let itemsList = o.items.map(i => `${i.name} (${i.qty}x)`).join(' | ');
+                csvContent += `"${o.tanggal}","${o.id}","${o.meja}","${itemsList}",${o.total},"${o.payment}","${o.status}"\n`;
+            });
+
+            // Membuat file download otomatis agar bisa langsung dimasukkan ke Excel/Google Sheets
+            let blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            let url = URL.createObjectURL(blob);
+            let link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "Laporan_Pendapatan_CoffeeShop.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Auto refresh data setiap 2 detik agar kasir melihat pesanan masuk real-time
+        setInterval(loadKasirData, 2000);
+        loadKasirData();
+    </script>
+</body>
+</html>
